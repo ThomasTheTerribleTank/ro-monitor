@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RO Monitor</title>
+<style>
+:root{
+  --bg:#050a14; --ink:#e8f1ff; --muted:#7f92b0; --glass:rgba(255,255,255,.045); --edge:rgba(255,255,255,.09);
+  --inlet:#ffa94d; --inlet2:#ff5e62; --outlet:#22d3ee; --outlet2:#2dd4bf; --violet:#7c5cff;
+  --good:#34d399; --warn:#fbbf24; --bad:#fb7185;
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);font-family:"Avenir Next","SF Pro Display","Segoe UI",system-ui,sans-serif;min-height:100vh;overflow-x:hidden;
+  background:
+   radial-gradient(900px 500px at 8% -5%,rgba(124,92,255,.28),transparent 60%),
+   radial-gradient(800px 500px at 95% 5%,rgba(34,211,238,.20),transparent 60%),
+   radial-gradient(700px 500px at 50% 110%,rgba(255,94,98,.12),transparent 60%),var(--bg);
+  background-attachment:fixed}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
+  background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);
+  background-size:44px 44px;mask-image:radial-gradient(ellipse at 50% 0%,#000 20%,transparent 75%)}
+header{position:relative;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:16px 24px;
+  border-bottom:1px solid var(--edge);backdrop-filter:blur(14px);background:rgba(5,10,20,.6)}
+.brand{display:flex;align-items:center;gap:12px}
+.brand svg{filter:drop-shadow(0 0 10px rgba(34,211,238,.6))}
+.brand h1{margin:0;font-size:19px;font-weight:700;letter-spacing:.2px;background:linear-gradient(90deg,#fff,#9be7ff 60%,#b9a8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand small{display:block;color:var(--muted);font-size:12px;margin-top:1px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pill{display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:99px;border:1px solid var(--edge);background:var(--glass);font-size:13px;color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;background:#56657f}
+.pill.live .dot{background:var(--good);box-shadow:0 0 0 0 rgba(52,211,153,.7);animation:pulse 1.6s infinite}
+.pill.demo .dot{background:var(--violet);box-shadow:0 0 0 0 rgba(124,92,255,.7);animation:pulse 1.6s infinite}
+.pill.err .dot{background:var(--bad)}
+.pill.live,.pill.demo{color:var(--ink)}
+@keyframes pulse{70%{box-shadow:0 0 0 9px transparent}100%{box-shadow:0 0 0 0 transparent}}
+button{font:inherit;font-size:13.5px;padding:9px 16px;border-radius:10px;border:1px solid var(--edge);color:var(--ink);background:var(--glass);cursor:pointer;transition:transform .15s,background .15s,box-shadow .15s}
+button:hover{background:rgba(255,255,255,.09);transform:translateY(-1px)}
+button.primary{border:0;background:linear-gradient(120deg,var(--violet),var(--outlet));font-weight:650;box-shadow:0 6px 22px rgba(34,211,238,.25)}
+button.primary:hover{box-shadow:0 8px 28px rgba(124,92,255,.45)}
+button:focus-visible{outline:2px solid var(--outlet);outline-offset:2px}
+main{position:relative;display:grid;grid-template-columns:minmax(360px,5fr) 6fr;gap:18px;padding:20px 24px;align-items:start}
+@media(max-width:1000px){main{grid-template-columns:1fr}}
+.col{display:flex;flex-direction:column;gap:18px;min-width:0}
+.panel{position:relative;border-radius:18px;padding:20px;background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(10px);box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.panel h2{margin:0 0 12px;font-size:13px;font-weight:600;color:var(--muted)}
+.hero{display:flex;flex-direction:column;align-items:center}
+.ring{position:relative;width:230px;height:230px}
+.ring svg{width:100%;height:100%;overflow:visible}
+.ring .center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}
+.ring .big{font-size:50px;font-weight:750;font-variant-numeric:tabular-nums;text-shadow:0 2px 18px rgba(0,0,0,.6)}
+.ring .sub{font-size:12px;color:#cfe9f5;margin-top:-2px;text-shadow:0 1px 8px rgba(0,0,0,.7)}
+.wave{animation:drift 5s linear infinite}.wave.b{animation-duration:8s;animation-direction:reverse}
+@keyframes drift{to{transform:translateX(-100px)}}
+#water{transition:transform 1s cubic-bezier(.2,.8,.2,1)}
+.verdict{margin-top:12px;font-weight:650;font-size:14px;padding:6px 14px;border-radius:99px;background:rgba(255,255,255,.06)}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;margin-top:18px}
+.card{border-radius:14px;padding:14px;background:rgba(255,255,255,.035);border:1px solid var(--edge)}
+.card .label{font-size:12px;color:var(--muted)}
+.card .val{font-size:38px;font-weight:750;line-height:1.15;font-variant-numeric:tabular-nums}
+.card .val small{font-size:13px;color:var(--muted);font-weight:500;margin-left:4px}
+.card.in .val{background:linear-gradient(90deg,var(--inlet),var(--inlet2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.card.out .val{background:linear-gradient(90deg,var(--outlet),var(--outlet2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.meter{height:7px;border-radius:4px;background:rgba(255,255,255,.08);margin:8px 0 8px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;border-radius:4px;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.in .meter i{background:linear-gradient(90deg,var(--inlet),var(--inlet2))}
+.out .meter i{background:linear-gradient(90deg,var(--outlet),var(--outlet2))}
+.chip{font-size:12px;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media(max-width:560px){.stats{grid-template-columns:1fr 1fr}}
+.stat{padding:12px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid var(--edge)}
+.stat span{display:block;font-size:11.5px;color:var(--muted)}
+.stat b{font-size:20px;font-variant-numeric:tabular-nums}
+canvas{width:100%;height:260px;display:block}
+.legend{display:flex;gap:18px;font-size:12.5px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.sim{position:sticky;top:14px;padding:2px;background:linear-gradient(135deg,rgba(124,92,255,.7),rgba(34,211,238,.5),rgba(255,94,98,.5));border:0}
+.sim .inner{border-radius:16px;background:#070d1a;padding:14px}
+.simhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;font-size:14px;font-weight:650}
+.badge{font-size:12px;font-weight:500;padding:5px 11px;border-radius:99px;border:1px solid var(--edge);color:var(--warn);background:rgba(251,191,36,.08)}
+.badge.ok{color:var(--good);background:rgba(52,211,153,.1)}
+.badge.no{color:var(--bad);background:rgba(251,113,133,.1)}
+iframe{width:100%;height:calc(100vh - 150px);min-height:520px;border:0;border-radius:12px;background:#000}
+.tog{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);font-weight:400}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="36" height="36" viewBox="0 0 36 36"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#7c5cff"/></linearGradient></defs><path d="M18 3C18 3 6 16 6 23a12 12 0 0 0 24 0C30 16 18 3 18 3z" fill="url(#lg)"/><path d="M12 23a6 6 0 0 0 6 6" stroke="#fff" stroke-opacity=".7" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+    <div><h1>RO Monitor</h1><small>Live TDS · before and after purification</small></div>
+  </div>
+  <div class="controls">
+    <div class="pill" id="pill"><span class="dot"></span><span id="status">Not connected</span></div>
+    <button class="primary" id="connect">Connect Arduino</button>
+    <button id="demo">Demo data</button>
+    <button id="csv">Download CSV</button>
+    <button id="clear">Clear</button>
+  </div>
+</header>
+
+<main>
+  <div class="col">
+    <section class="panel hero">
+      <div class="ring">
+        <svg viewBox="0 0 200 200">
+          <defs>
+            <linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset=".55" stop-color="#22d3ee"/><stop offset="1" stop-color="#2dd4bf"/></linearGradient>
+            <linearGradient id="w1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22d3ee" stop-opacity=".95"/><stop offset="1" stop-color="#3b3fbf" stop-opacity=".85"/></linearGradient>
+            <clipPath id="clip"><circle cx="100" cy="100" r="86"/></clipPath>
+          </defs>
+          <circle cx="100" cy="100" r="96" fill="none" stroke="url(#rg)" stroke-width="3" opacity=".9"/>
+          <circle cx="100" cy="100" r="86" fill="#08111f"/>
+          <g clip-path="url(#clip)">
+            <g id="water" style="transform:translateY(190px)">
+              <g class="wave b" opacity=".5"><path d="M-100 0 Q-75 -9 -50 0 T0 0 T50 0 T100 0 T150 0 T200 0 T250 0 T300 0 V220 H-100Z" fill="#7c5cff"/></g>
+              <g class="wave"><path d="M-100 4 Q-75 -7 -50 4 T0 4 T50 4 T100 4 T150 4 T200 4 T250 4 T300 4 V220 H-100Z" fill="url(#w1)"/></g>
+            </g>
+          </g>
+        </svg>
+        <div class="center"><div class="big"><span id="rej">--</span><span style="font-size:24px">%</span></div><div class="sub">TDS removed</div></div>
+      </div>
+      <div class="verdict" id="verdict" style="color:var(--muted)">Waiting for data</div>
+      <div class="cards">
+        <div class="card in"><div class="label">Inlet · before RO</div><div class="val"><span id="inV">--</span><small>ppm</small></div><div class="meter"><i id="inM"></i></div><div class="chip" id="inChip">&nbsp;</div></div>
+        <div class="card out"><div class="label">Outlet · after RO</div><div class="val"><span id="outV">--</span><small>ppm</small></div><div class="meter"><i id="outM"></i></div><div class="chip" id="outChip">&nbsp;</div></div>
+      </div>
+    </section>
+
+    <section class="stats">
+      <div class="stat"><span>Peak inlet</span><b id="peakIn">--</b></div>
+      <div class="stat"><span>Lowest outlet</span><b id="minOut">--</b></div>
+      <div class="stat"><span>Average removal</span><b id="avgRej">--</b></div>
+      <div class="stat"><span>Session</span><b id="dur">0:00</b></div>
+    </section>
+
+    <section class="panel">
+      <h2>TDS over time <span id="count" style="float:right">0 readings</span></h2>
+      <canvas id="chart"></canvas>
+      <div class="legend"><span><i style="background:linear-gradient(90deg,#ffa94d,#ff5e62)"></i>Inlet</span><span><i style="background:linear-gradient(90deg,#22d3ee,#2dd4bf)"></i>Outlet</span><span>Shaded gap = water cleaned</span></div>
+    </section>
+  </div>
+
+  <section class="panel sim">
+    <div class="inner">
+      <div class="simhead">3D simulation
+        <span style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+          <label class="tog"><input type="checkbox" id="sync" checked> Send my live data</label>
+          <span class="badge" id="link">Waiting for simulation link</span>
+        </span>
+      </div>
+      <iframe id="sim" src="https://thomastheterribletank.github.io/water-purification-3d/" title="3D water purification simulation"></iframe>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const MAX = 600, BAUD = 9600;
+  let data = [], port = null, reader = null, demoTimer = null, sumRej = 0, nRej = 0, tStart = null, peakIn = 0, minOut = Infinity, linked = null, hover = -1;
+
+  function setStatus(kind, text) { $('pill').className = 'pill ' + kind; $('status').textContent = text; }
+
+  // smooth number count-up
+  function tween(el, v, dec = 0) {
+    el._to = v; el._dec = dec;
+    if (el._cur === undefined) el._cur = v;
+    if (el._raf) return;
+    const step = () => {
+      const d = el._to - el._cur;
+      el._cur = Math.abs(d) < 0.05 ? el._to : el._cur + d * 0.2;
+      el.textContent = el._cur.toFixed(el._dec);
+      el._raf = el._cur === el._to ? 0 : requestAnimationFrame(step);
+    };
+    el._raf = requestAnimationFrame(step);
+  }
+
+  function qualityOut(v) { return v <= 50 ? ['RO-grade pure', 'var(--good)'] : v <= 150 ? ['Good drinking water', 'var(--good)'] : v <= 300 ? ['Acceptable', 'var(--warn)'] : ['High, check the membrane', 'var(--bad)']; }
+  function qualityIn(v) { return v < 300 ? ['Low dissolved solids', 'var(--good)'] : v < 1000 ? ['Moderate', 'var(--warn)'] : ['High load', 'var(--bad)']; }
+
+  function addReading(inlet, outlet) {
+    if (!isFinite(inlet) || !isFinite(outlet)) return;
+    const now = Date.now(); if (!tStart) tStart = now;
+    data.push({ t: now, inlet, outlet }); if (data.length > MAX) data.shift();
+    peakIn = Math.max(peakIn, inlet); minOut = Math.min(minOut, outlet);
+
+    tween($('inV'), inlet); tween($('outV'), outlet);
+    $('inM').style.width = Math.min(100, inlet / 1500 * 100) + '%';
+    $('outM').style.width = Math.min(100, outlet / 300 * 100) + '%';
+    const qi = qualityIn(inlet), qo = qualityOut(outlet);
+    $('inChip').textContent = qi[0]; $('inChip').style.color = qi[1];
+    $('outChip').textContent = qo[0]; $('outChip').style.color = qo[1];
+    $('peakIn').textContent = Math.round(peakIn) + ' ppm'; $('minOut').textContent = Math.round(minOut) + ' ppm';
+    $('count').textContent = data.length + ' readings';
+
+    if (inlet > 0) {
+      const rej = Math.max(0, Math.min(100, (1 - outlet / inlet) * 100));
+      sumRej += rej; nRej++;
+      tween($('rej'), rej, 1);
+      $('water').style.transform = 'translateY(' + (190 - rej / 100 * 170) + 'px)';
+      $('avgRej').textContent = (sumRej / nRej).toFixed(1) + '%';
+      const v = $('verdict');
+      if (rej >= 90) { v.textContent = 'Membrane working well'; v.style.color = 'var(--good)'; }
+      else if (rej >= 75) { v.textContent = 'Acceptable, keep an eye on it'; v.style.color = 'var(--warn)'; }
+      else { v.textContent = 'Low removal: check membrane and pressure'; v.style.color = 'var(--bad)'; }
+    }
+    draw();
+    if ($('sync').checked) { try { $('sim').contentWindow.postMessage({ type: 'tds', inlet, outlet }, '*'); } catch (e) {} }
+  }
+
+  // ---- simulation link status ----
+  function updateLink() {
+    const b = $('link');
+    if (linked === true) { b.textContent = 'Live link active'; b.className = 'badge ok'; }
+    else if (linked === false) { b.textContent = 'Linked, inlet slider not found'; b.className = 'badge no'; }
+    else { b.textContent = 'Waiting for simulation link'; b.className = 'badge'; }
+  }
+  window.addEventListener('message', e => { if (e.data && e.data.type === 'tds-ack') { linked = !!e.data.found; updateLink(); } });
+  setInterval(() => { if (linked !== true) { try { $('sim').contentWindow.postMessage({ type: 'tds-ping' }, '*'); } catch (e) {} } }, 2000);
+
+  // ---- chart ----
+  function draw() {
+    const c = $('chart'), dpr = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+    c.width = w * dpr; c.height = h * dpr;
+    const g = c.getContext('2d'); g.scale(dpr, dpr);
+    const L = 44, R = 10, T = 10, B = 24, pw = w - L - R, ph = h - T - B;
+    const maxV = Math.max(100, ...data.map(d => Math.max(d.inlet, d.outlet))) * 1.15;
+    g.font = '11px system-ui'; g.fillStyle = '#7f92b0'; g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) { const y = T + ph - i / 4 * ph; g.beginPath(); g.moveTo(L, y); g.lineTo(w - R, y); g.stroke(); g.fillText(Math.round(maxV * i / 4), 6, y + 4); }
+    if (data.length < 2) { g.fillText('Waiting for readings...', L + 10, T + ph / 2); return; }
+    const t0 = data[0].t, span = Math.max(1, data[data.length - 1].t - t0);
+    const X = t => L + (t - t0) / span * pw, Y = v => T + ph - v / maxV * ph;
+    const path = k => { g.beginPath(); data.forEach((d, i) => i ? g.lineTo(X(d.t), Y(d[k])) : g.moveTo(X(d.t), Y(d[k]))); };
+    // cleaned gap
+    g.beginPath(); data.forEach((d, i) => i ? g.lineTo(X(d.t), Y(d.inlet)) : g.moveTo(X(d.t), Y(d.inlet)));
+    for (let i = data.length - 1; i >= 0; i--) g.lineTo(X(data[i].t), Y(data[i].outlet));
+    g.closePath(); let gg = g.createLinearGradient(0, T, 0, T + ph); gg.addColorStop(0, 'rgba(124,92,255,.35)'); gg.addColorStop(1, 'rgba(34,211,238,.06)'); g.fillStyle = gg; g.fill();
+    // outlet area to baseline
+    path('outlet'); g.lineTo(X(data[data.length - 1].t), T + ph); g.lineTo(X(t0), T + ph); g.closePath();
+    gg = g.createLinearGradient(0, T, 0, T + ph); gg.addColorStop(0, 'rgba(34,211,238,.28)'); gg.addColorStop(1, 'rgba(34,211,238,0)'); g.fillStyle = gg; g.fill();
+    const line = (k, c1, c2) => { const lg = g.createLinearGradient(L, 0, w - R, 0); lg.addColorStop(0, c1); lg.addColorStop(1, c2); path(k); g.strokeStyle = lg; g.lineWidth = 2.5; g.lineJoin = 'round'; g.shadowColor = c2; g.shadowBlur = 12; g.stroke(); g.shadowBlur = 0; };
+    line('inlet', '#ffa94d', '#ff5e62'); line('outlet', '#22d3ee', '#2dd4bf');
+    g.fillStyle = '#7f92b0'; const s = Math.round(span / 1000); g.fillText(s >= 60 ? Math.round(s / 60) + ' min ago' : s + ' s ago', L, h - 6); g.fillText('now', w - R - 22, h - 6);
+    if (hover >= 0 && hover < data.length) {
+      const d = data[hover], x = X(d.t);
+      g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke();
+      [['inlet', '#ff8a5c'], ['outlet', '#22d3ee']].forEach(([k, col]) => { g.fillStyle = col; g.beginPath(); g.arc(x, Y(d[k]), 4.5, 0, 7); g.fill(); });
+      const tx = Math.min(x + 10, w - 130), txt = ['Inlet ' + Math.round(d.inlet) + ' ppm', 'Outlet ' + Math.round(d.outlet) + ' ppm'];
+      g.fillStyle = 'rgba(10,18,34,.92)'; g.strokeStyle = 'rgba(255,255,255,.15)'; g.beginPath(); g.roundRect(tx, T + 6, 120, 44, 8); g.fill(); g.stroke();
+      g.fillStyle = '#ffb27a'; g.fillText(txt[0], tx + 10, T + 24); g.fillStyle = '#7ee8f5'; g.fillText(txt[1], tx + 10, T + 41);
+    }
+  }
+  $('chart').addEventListener('mousemove', e => {
+    if (data.length < 2) return; const r = e.target.getBoundingClientRect(), L = 44, R = 10;
+    const f = (e.clientX - r.left - L) / (r.width - L - R); hover = Math.max(0, Math.min(data.length - 1, Math.round(f * (data.length - 1)))); draw();
+  });
+  $('chart').addEventListener('mouseleave', () => { hover = -1; draw(); });
+
+  // ---- Arduino (USB or Bluetooth serial port) ----
+  async function connect() {
+    if (!('serial' in navigator)) { setStatus('err', 'Use Chrome or Edge'); return; }
+    try {
+      stopDemo(); port = await navigator.serial.requestPort(); await port.open({ baudRate: BAUD });
+      setStatus('live', 'Live from Arduino'); $('connect').textContent = 'Disconnect';
+      const dec = new TextDecoderStream(); port.readable.pipeTo(dec.writable).catch(() => {});
+      reader = dec.readable.getReader(); let buf = '';
+      while (true) {
+        const { value, done } = await reader.read(); if (done) break; buf += value; let i;
+        while ((i = buf.indexOf('\n')) >= 0) { const p = buf.slice(0, i).trim().split(','); buf = buf.slice(i + 1); if (p.length >= 2) addReading(parseFloat(p[0]), parseFloat(p[1])); }
+      }
+    } catch (e) { setStatus('err', 'Could not connect: ' + e.message); }
+    finally { await disconnect(true); }
+  }
+  async function disconnect(quiet) {
+    try { if (reader) { await reader.cancel(); reader = null; } } catch (e) {}
+    try { if (port) { await port.close(); port = null; } } catch (e) {}
+    $('connect').textContent = 'Connect Arduino';
+    if (!quiet || $('pill').classList.contains('live')) setStatus('', 'Disconnected');
+  }
+  $('connect').onclick = () => port ? disconnect(false) : connect();
+
+  // ---- demo ----
+  function stopDemo() { if (demoTimer) { clearInterval(demoTimer); demoTimer = null; $('demo').textContent = 'Demo data'; } }
+  $('demo').onclick = () => {
+    if (demoTimer) { stopDemo(); setStatus('', 'Demo stopped'); return; }
+    let t = 0; demoTimer = setInterval(() => { t++; addReading(680 + 70 * Math.sin(t / 14) + (Math.random() - .5) * 20, Math.max(2, 22 + 7 * Math.sin(t / 9) + (Math.random() - .5) * 4)); }, 1000);
+    $('demo').textContent = 'Stop demo'; setStatus('demo', 'Running demo data');
+  };
+
+  $('csv').onclick = () => {
+    if (!data.length) return;
+    const rows = ['time,inlet_ppm,outlet_ppm,removal_percent'].concat(data.map(d => [new Date(d.t).toISOString(), d.inlet.toFixed(1), d.outlet.toFixed(1), d.inlet > 0 ? ((1 - d.outlet / d.inlet) * 100).toFixed(1) : ''].join(',')));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' })); a.download = 'ro-tds-log.csv'; a.click();
+  };
+  $('clear').onclick = () => { data = []; sumRej = nRej = 0; tStart = null; peakIn = 0; minOut = Infinity; ['peakIn', 'minOut', 'avgRej'].forEach(i => $(i).textContent = '--'); $('dur').textContent = '0:00'; $('count').textContent = '0 readings'; draw(); };
+  setInterval(() => { if (tStart) { const s = Math.floor((Date.now() - tStart) / 1000); $('dur').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); } }, 1000);
+
+  addEventListener('resize', draw); draw();
+})();
+</script>
+</body>
+</html>
